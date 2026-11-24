@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.pem
+*.key
+
+# Spanish draft / notes
+Plan de aprendizaje AWS y Terraform.md
