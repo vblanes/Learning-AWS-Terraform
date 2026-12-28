@@ -1,3 +1,9 @@
+# Python scripts/UV 
+.venv/
+__pycache__/
+*.py[cod]
+
+# Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
@@ -7,3 +13,4 @@
 
 # Spanish draft / notes
 Plan de aprendizaje AWS y Terraform.md
+.ipynb_checkpoints/

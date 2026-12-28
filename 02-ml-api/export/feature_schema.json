@@ -1,0 +1,176 @@
+{
+  "age": {
+    "type": "int",
+    "min": 15.0,
+    "max": 70.0,
+    "example": 22
+  },
+  "gender_encoded": {
+    "type": "int",
+    "min": 0.0,
+    "max": 2.0,
+    "example": 1
+  },
+  "disability_flag": {
+    "type": "int",
+    "min": 0.0,
+    "max": 1.0,
+    "example": 0
+  },
+  "international_student": {
+    "type": "int",
+    "min": 0.0,
+    "max": 1.0,
+    "example": 0
+  },
+  "first_generation": {
+    "type": "int",
+    "min": 0.0,
+    "max": 1.0,
+    "example": 0
+  },
+  "socioeconomic_deprivation_index": {
+    "type": "float",
+    "min": 1.0,
+    "max": 10.0,
+    "example": 5.0
+  },
+  "admission_grade": {
+    "type": "float",
+    "min": 2.75,
+    "max": 100.0,
+    "example": 72.0
+  },
+  "prior_qualification_grade": {
+    "type": "float",
+    "min": 0.0,
+    "max": 100.0,
+    "example": 70.0
+  },
+  "study_load": {
+    "type": "float",
+    "min": 1.0,
+    "max": 131.0,
+    "example": 12.0
+  },
+  "study_hours_per_week": {
+    "type": "float",
+    "min": 2.0,
+    "max": 50.0,
+    "example": 22.5
+  },
+  "gpa_score_avg": {
+    "type": "float",
+    "min": 0.0,
+    "max": 100.0,
+    "example": 65.0
+  },
+  "gpa_score_trend": {
+    "type": "float",
+    "min": -89.99999999999999,
+    "max": 98.99999999999997,
+    "example": 0.0
+  },
+  "pass_rate": {
+    "type": "float",
+    "min": 0.0,
+    "max": 1.0,
+    "example": 0.7692
+  },
+  "first_assessment_score": {
+    "type": "float",
+    "min": 0.0,
+    "max": 100.0,
+    "example": 65.0
+  },
+  "attendance_rate": {
+    "type": "float",
+    "min": 0.0,
+    "max": 100.0,
+    "example": 73.1
+  },
+  "lms_engagement_score": {
+    "type": "float",
+    "min": 0.0,
+    "max": 100.0,
+    "example": 42.0
+  },
+  "lms_active_days_ratio": {
+    "type": "float",
+    "min": 0.0,
+    "max": 1.0,
+    "example": 0.4
+  },
+  "engagement_trend": {
+    "type": "float",
+    "min": -0.9982886480319453,
+    "max": 611.0,
+    "example": 0.0
+  },
+  "longest_inactivity_gap_days": {
+    "type": "int",
+    "min": 0.0,
+    "max": 236.0,
+    "example": 12
+  },
+  "submission_lateness_days": {
+    "type": "float",
+    "min": -236.0,
+    "max": 187.0,
+    "example": 0.0
+  },
+  "missed_submissions_count": {
+    "type": "int",
+    "min": 0.0,
+    "max": 20.0,
+    "example": 0
+  },
+  "stress_level_scale": {
+    "type": "float",
+    "min": 0.0,
+    "max": 10.0,
+    "example": 5.0
+  },
+  "anxiety_score": {
+    "type": "float",
+    "min": 0.0,
+    "max": 10.0,
+    "example": 6.0
+  },
+  "depression_score": {
+    "type": "float",
+    "min": 0.0,
+    "max": 10.0,
+    "example": 5.4
+  },
+  "burnout_score": {
+    "type": "float",
+    "min": 0.0,
+    "max": 10.0,
+    "example": 5.0
+  },
+  "sleep_hours_per_day": {
+    "type": "float",
+    "min": 4.0,
+    "max": 10.0,
+    "example": 6.8
+  },
+  "social_support_score": {
+    "type": "float",
+    "min": 0.0,
+    "max": 10.0,
+    "example": 6.0
+  },
+  "academic_pressure_score": {
+    "type": "float",
+    "min": 0.0,
+    "max": 10.0,
+    "example": 6.0
+  },
+  "extracurricular_participation": {
+    "type": "int",
+    "min": 0.0,
+    "max": 1.0,
+    "example": 0
+  }
+}
