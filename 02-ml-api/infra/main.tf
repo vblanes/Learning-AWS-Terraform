@@ -1,4 +1,6 @@
-# Data Lockups
+# Data sources look up information about things that already exist.
+# Terraform reads them during plan/apply when it needs their values.
+# Each data source returns different attributes; check the provider docs for details.
 data "http" "my_ip" {
   url = "https://checkip.amazonaws.com"
 }
@@ -18,47 +20,59 @@ data "aws_s3_bucket" "models" {
   bucket = var.s3_bucket_name
 }
 
-# Elastic Container Registry
+# Create an ECR repository for the API container image.
+# Mutable tags let us push a new image using an existing tag such as latest.
+# force_delete lets Terraform delete the repository even when it contains images.
 resource "aws_ecr_repository" "api" {
   name                 = "student-stress-api"
   image_tag_mutability = "MUTABLE"
   force_delete         = true
 }
 
-# Use Cloudwatch to store 7 days of logs
+# Store the container logs in CloudWatch Logs for 7 days.
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/ecs/student-stress-api"
   retention_in_days = 7
 }
 
-# Shared trust policy: WHO can assume these roles 
+# Trust policy: specifies WHO may assume this role.
+# Allows the ECS Tasks service principal to request temporary credentials
+# for this role from AWS STS.
+# Analogy: ECS Tasks shows its service ID at the "passport office";
+# STS issues temporary credentials, and the role's permissions define
+# what those credentials allow.
 data "aws_iam_policy_document" "ecs_assume_role" {
   statement {
+    # sts:AssumeRole is the AWS STS action used to assume a role.
     actions = ["sts:AssumeRole"]
     principals {
-      type        = "Service"
+      type = "Service"
+      # AWS service principal representing ECS Tasks.
       identifiers = ["ecs-tasks.amazonaws.com"]
     }
   }
 }
 
-# Role used by Fargate
+# Create the task execution role; the trust policy above lets ECS Tasks assume it.
 resource "aws_iam_role" "ecs_execution" {
   name               = "student-stress-api-execution-role"
   assume_role_policy = data.aws_iam_policy_document.ecs_assume_role.json
 }
 
+# Attach AWS's reusable ECS task execution policy to this role.
+# It grants setup permissions such as pulling images and sending logs.
 resource "aws_iam_role_policy_attachment" "ecs_execution" {
   role       = aws_iam_role.ecs_execution.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
-# Task Role: used by fetch_artifacts.py (boto3) inside your container
+# Create the task role that ECS Tasks can assume for the application.
 resource "aws_iam_role" "ecs_task" {
   name               = "student-stress-api-task-role"
   assume_role_policy = data.aws_iam_policy_document.ecs_assume_role.json
 }
 
+# Give the task role permission to read objects from the model S3 bucket.
 resource "aws_iam_role_policy" "s3_read_models" {
   name = "s3-read-models"
   role = aws_iam_role.ecs_task.id
@@ -75,12 +89,13 @@ resource "aws_iam_role_policy" "s3_read_models" {
   })
 }
 
-#  Security group: allow only port 8000 only from your ip
+# A security group is a stateful firewall associated with a VPC network interface.
 resource "aws_security_group" "api" {
   name        = "student-stress-api-sg"
   description = "Allow FastAPI traffic on port 8000 from my ip"
   vpc_id      = data.aws_vpc.default.id
 
+  # Allow TCP traffic to the API on port 8000, only from my current public IPv4 address (/32).
   ingress {
     description = "FastAPI"
     from_port   = 8000
@@ -89,6 +104,7 @@ resource "aws_security_group" "api" {
     cidr_blocks = ["${chomp(data.http.my_ip.response_body)}/32"]
   }
 
+  # Allow all outbound IPv4 traffic. Security groups also allow response traffic for permitted inbound connections.
   egress {
     description = "Allow outbound (ECR, S3, CloudWatch)"
     from_port   = 0
@@ -98,20 +114,24 @@ resource "aws_security_group" "api" {
   }
 }
 
-# ECS Cluster, Task Definition, and Service (Fargate)
+# An ECS cluster is a logical group where ECS manages services and tasks; it is not a code folder or a network.
 resource "aws_ecs_cluster" "main" {
   name = "aws-learning-cluster"
 }
 
 resource "aws_ecs_task_definition" "api" {
-  family                   = "student-stress-api"
-  network_mode             = "awsvpc"
+  family = "student-stress-api"
+  # Gives the task its own network interface in the VPC; required by Fargate.
+  network_mode = "awsvpc"
+  # This task definition is for Fargate.
   requires_compatibilities = ["FARGATE"]
   cpu                      = "256" # 0.25 vCPU (smallest Fargate size)
   memory                   = "512" # 0.5 GB RAM
-  execution_role_arn       = aws_iam_role.ecs_execution.arn
-  task_role_arn            = aws_iam_role.ecs_task.arn
-
+  # Used by ECS/Fargate for setup operations such as pulling the image and sending logs.
+  execution_role_arn = aws_iam_role.ecs_execution.arn
+  # Used by application code inside the container when it calls AWS services.
+  task_role_arn = aws_iam_role.ecs_task.arn
+  # Describes how ECS runs the already-built container image, similar to a Compose service definition.
   container_definitions = jsonencode([
     {
       name      = "student-stress-api"
@@ -157,7 +177,8 @@ resource "aws_ecs_service" "api" {
   }
 }
 
-# Outputs
+# Output blocks expose useful values from this Terraform configuration after apply.
+# They are not AWS resources; view them with `terraform output` or use them from another Terraform module.
 output "ecr_repository_url" {
   value = aws_ecr_repository.api.repository_url
 }
@@ -173,7 +194,5 @@ output "ecs_service_name" {
 output "log_group_name" {
   value = aws_cloudwatch_log_group.api.name
 }
-
-
 
 

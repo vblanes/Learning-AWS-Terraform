@@ -4,7 +4,7 @@ November 16, 2026 · Vicent Blanes
 
 ## Objective
 
-In about 12 weeks, at 5-7 hours per week, go from zero in cloud to having a machine learning model deployed on AWS, with infrastructure in Terraform and automated deployment. In the end, you will have a GitHub repository to showcase in interviews and, optionally, a certification.
+In about 16 weeks, at 5-7 hours per week, go from zero in cloud to having a machine learning model deployed on AWS, with infrastructure in Terraform and automated deployment, then port that infrastructure to Azure to prove it is multi-cloud, and finally run it on Kubernetes with the traceability expected in regulated domains such as healthcare. In the end, you will have a GitHub repository to showcase in interviews and, optionally, a certification.
 
 **Starting point:** You already master Docker, Linux, NGINX, GitLab CI, and FastAPI, and you are reading *Designing Data-Intensive Applications*. A large part of the work is learning the managed cloud versions of technologies you already know.
 
@@ -124,6 +124,78 @@ Objective: Translate your practical knowledge into visible credibility for recru
 
 **Done when:** A recruiter looking at your profile sees verified, practical cloud experience backed by public GitHub code.
 
+## Phase 6: Multi-Cloud with Azure (Week 13)
+
+Objective: Reproduce the Phase 3 infrastructure on Azure with Terraform, to learn which parts of your code are portable and which are tied to the provider. Azure is the usual cloud in organizations built on Microsoft 365, so this phase widens the profile beyond AWS.
+
+**Primary Resource:** The official [HashiCorp Azure Tutorials](https://developer.hashicorp.com/terraform/tutorials/azure-get-started), free and hands-on. Optionally, the free *Azure Fundamentals* learning path on Microsoft Learn (AZ-900).
+
+**Before You Start:** Open an Azure free account and create a budget with alerts in Cost Management, as you did on AWS. Check the current free account terms before starting, and destroy everything at the end of each session.
+
+**AWS to Azure Mapping:**
+
+| AWS (Phases 2-4) | Azure (Phase 6) | Terraform resource (`azurerm`) |
+| --- | --- | --- |
+| Region | Region + Resource Group | `azurerm_resource_group` |
+| S3 (model artifacts) | Blob Storage | `azurerm_storage_account`, `azurerm_storage_container` |
+| ECR | Azure Container Registry | `azurerm_container_registry` |
+| ECS with Fargate | Azure Container Apps | `azurerm_container_app_environment`, `azurerm_container_app` |
+| IAM role for the task | Managed Identity + RBAC role assignment | `azurerm_user_assigned_identity`, `azurerm_role_assignment` |
+| CloudWatch Logs | Log Analytics workspace | `azurerm_log_analytics_workspace` |
+| S3 remote state + locking | `azurerm` backend on Blob Storage (lease-based locking) | `backend "azurerm"` |
+| GitHub OIDC to IAM | GitHub OIDC to Entra ID federated credential | `azuread_application_federated_identity_credential` |
+
+**Concepts to Master:**
+
+- Resource Groups as the unit of organization and deletion.
+- Entra ID, Managed Identities, and RBAC: the Azure equivalent of IAM, and where you will interact most with an IT/Systems team.
+- What changes in Terraform across clouds (providers, resource names, authentication) and what does not (HCL, state, modules, the `plan`/`apply` lifecycle).
+
+**Tasks:**
+
+- [ ] Configure the `azurerm` provider and authenticate with the Azure CLI.
+- [ ] Recreate the storage, registry, identity, logging, and container service from Phase 3 in a separate `infra/azure/` folder, reusing variables and module structure where possible.
+- [ ] Push the same FastAPI Docker image to Azure Container Registry and run it on Container Apps, loading the model from Blob Storage with a Managed Identity (no keys).
+- [ ] Store the Terraform state in an `azurerm` remote backend.
+- [ ] Verify the `/predict` endpoint responds with the same output as on AWS.
+- [ ] Optionally, add an Azure job to the CI/CD pipeline using OIDC.
+- [ ] Update the README with a short comparison: what was reused, what had to be rewritten, and the trade-offs between both clouds.
+- [ ] Run `terraform destroy` and confirm no orphan resources remain in the Resource Group.
+
+**Done when:** The same model is served from both AWS and Azure, each provisioned and destroyed with Terraform, and the README explains the differences in two or three paragraphs.
+
+## Phase 7: Kubernetes, Secrets, and Regulated MLOps on Azure (Weeks 14-16)
+
+Objective: Take the Azure deployment to a production-grade setup: the model runs on Kubernetes, secrets never live in code, and every model in production can be traced back to its data, code, metrics, and approval. This is the level of traceability expected for AI in regulated domains such as healthcare (IEC 62304, EU AI Act).
+
+**Primary Resources:** The official [Kubernetes Basics tutorial](https://kubernetes.io/docs/tutorials/kubernetes-basics/), the [AKS documentation](https://learn.microsoft.com/azure/aks/), and the [MLflow Model Registry documentation](https://mlflow.org/docs/latest/model-registry.html).
+
+**Cost Rule for This Phase:** Practice Kubernetes locally first. An AKS cluster on the free tier has no control-plane charge, but its nodes are billed while they run: use one small node and run `terraform destroy` at the end of every session.
+
+### Week 14: Kubernetes, Locally and Then on AKS
+
+- [ ] Run the FastAPI image on a local cluster (kind or minikube) with a `Deployment`, a `Service`, and an `Ingress`.
+- [ ] Add liveness and readiness probes, resource requests and limits, and a Horizontal Pod Autoscaler.
+- [ ] Package the manifests with Helm or Kustomize.
+- [ ] Provision a minimal AKS cluster with Terraform (one node), deploy the same manifests, and pull the image from Azure Container Registry.
+
+### Week 15: Secrets and Identities
+
+- [ ] Create an Azure Key Vault with Terraform and store the application's secrets there.
+- [ ] Connect AKS to Key Vault with Workload Identity and the Secrets Store CSI driver, so pods read secrets without any key in code or in the repository.
+- [ ] Apply least-privilege RBAC: one identity per service, with only the roles it needs.
+- [ ] Add secret scanning (`gitleaks`) and a strict `.gitignore` to the repository, and document both in the README.
+
+### Week 16: Regulated-Style MLOps
+
+- [ ] Deploy MLflow inside the cluster (or use the Azure ML model registry) and register every model version with its metrics, training-data version, Git commit, and file hash (SHA-256).
+- [ ] Generate a model card automatically for every registered version.
+- [ ] Extend the CI/CD pipeline: static analysis with SonarCloud (free for public repositories), tests, and a quality gate that blocks deployment when any of them fail.
+- [ ] Add a manual approval step before production and record who approved each release.
+- [ ] Export the model in a safe, inspectable format (native LightGBM/XGBoost JSON, skops, or ONNX) instead of pickle.
+
+**Done when:** You can answer "which model is in production, which data and code trained it, how it performed, and who approved it" in under five minutes, and the README shows that audit trail with a diagram.
+
 ## Resources
 
 | Resource | Purpose | Cost | Phase |
@@ -133,6 +205,11 @@ Objective: Translate your practical knowledge into visible credibility for recru
 | [MLOps Zoomcamp](https://github.com/DataTalksClub/mlops-zoomcamp) | Experiment tracking, deployment, and model monitoring | Free | 4 |
 | *Designing Data-Intensive Applications* | Deep theory behind distributed systems and managed services | Book | All |
 | AWS Free Tier | Hands-on practice with zero cost risk | $100-$200 in credits | All |
+| [Terraform Azure Tutorials](https://developer.hashicorp.com/terraform/tutorials/azure-get-started) | Terraform with the `azurerm` provider | Free | 6 |
+| Azure free account | Hands-on practice on Azure | Free credits (check current terms) | 6 and 7 |
+| [Kubernetes Basics](https://kubernetes.io/docs/tutorials/kubernetes-basics/) | Core Kubernetes concepts, practiced locally with kind or minikube | Free | 7 |
+| [AKS documentation](https://learn.microsoft.com/azure/aks/) | Managed Kubernetes on Azure, Workload Identity, Key Vault integration | Free (nodes are billed while running) | 7 |
+| [MLflow Model Registry](https://mlflow.org/docs/latest/model-registry.html) | Model versioning, lineage, and approval stages | Free | 7 |
 
 ## Sources
 

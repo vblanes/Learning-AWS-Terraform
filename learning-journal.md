@@ -25,12 +25,12 @@ Originally the plan was to create it from the AWS console, but it's better to st
 
 ### Login
 
-By default, Terraform does not share the `aws login` terminal session. I added `credential_process = aws configure export-credentials --format process` in `~/.aws/config`.
+In my setup, Terraform did not use the credentials from `aws login` directly, so I added `credential_process = aws configure export-credentials --format process` in `~/.aws/config`.
 
 ### Terraform commands
 __Gemini created a cheatsheet of Terraform commands [within this project](terraform-cheatsheet.md).__
 
-- `terraform validate` checks syntax and internal consistency locally (it doesn't check live AWS state or permissions—that's `terraform plan`).
+- `terraform validate` checks syntax and internal consistency locally; it doesn't contact AWS. `terraform plan` compares the configuration with state and may contact AWS for lookups, but a successful plan doesn't guarantee that `apply` has every permission it needs.
 - `terraform apply` runs it.
 
 After that, the prompt shows the infra to be created and I typed `yes`. Then we can log in through SSH to the EC2 machine and run a default image of nginx so we can check it through the browser.
@@ -61,15 +61,15 @@ After coding the files, we should upload the assets to S3:
 ### Prepare the Infrastructure files
 First, the `Dockerfile` is in the root of the chapter. It is a very simple `python:3.14-slim` base that copies the dependency files, runs `uv`, and copies the source files needed.
 
-For the Terraform files, placed inside `infra/`, we create `providers.tf` to declare the plugins we're going to use—in this case `hashicorp/aws` and `hashicorp/http`. In addition, we create `terraform.tfvars`, which acts like a normal `.env` to provide non-secret config. We also include `variables.tf`, which defines the variables we supply: the same way Pydantic validates JSON files, `variables.tf` validates `terraform.tfvars`.
+For the Terraform files, placed inside `infra/`, we create `providers.tf` to declare the plugins we're going to use—in this case `hashicorp/aws` and `hashicorp/http`. In addition, we create `terraform.tfvars`, which acts like a normal `.env` to provide non-secret config. We also include `variables.tf`, which defines the variables we supply: similar to Pydantic validating JSON, Terraform checks that the supplied values match the declared variables and types.
 
-`main.tf` is where the whole infrastructure is orchestrated. The `data` keyword implies a read-only lookup of something that already exists, re-read on every `plan`/`apply` (like `data.http.my_ip`, which updates if my IP changes). A `resource` is a concrete AWS object that Terraform creates, updates, and destroys.
+`main.tf` is where the whole infrastructure is orchestrated. A `data` block is a read-only lookup of something that already exists; Terraform reads it during `plan` or `apply` when it needs the value (like `data.http.my_ip`, which can return a different IP if mine changes). A `resource` is an AWS object that Terraform creates, updates, and destroys.
 
 Both follow the scheme **`resource "<TYPE>" "<LOCAL_NAME>"`** (or `data`). We can give several of these the lowercase local name `"api"` because the local name only has to be unique within each type—so since we have one ECR repo, CloudWatch log group, Security Group, task definition, and ECS service for our API (with the cluster named `"main"`), we don't need to invent different names.
 
 ### Deploy and test on AWS
 
-One auth gotcha: re-running `aws login` can remove the `credential_process` line from `~/.aws/config`. Instead of editing it every time, I can export temporary credentials right before running Terraform:
+One auth gotcha in my setup: re-running `aws login` could remove the `credential_process` line from `~/.aws/config`. Instead of editing it every time, I can export temporary credentials right before running Terraform:
 `eval "$(aws configure export-credentials --format env)"`
 *(Those exported env vars expire quickly and override `~/.aws/config`, so run `unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION` before going back to plain `aws` CLI commands.)*
 
@@ -105,3 +105,21 @@ One auth gotcha: re-running `aws login` can remove the `credential_process` line
 
 From `02-ml-api/infra/`, run `terraform destroy` (re-running `eval "$(aws configure export-credentials --format env)"` first if needed). Because `force_delete = true` is set on ECR, the pushed images are deleted too—and the S3 bucket stays untouched since it is declared as a `data` lookup rather than a `resource`.
 
+## Chapter 3: Terraform
+
+Chapter 3 was originally meant to be my first contact with Terraform. However, we already used it heavily in Chapter 2 to set up `ECS` and `CloudWatch`. The Chapter 2 `main.tf` has comments explaining the main data sources, resources, and outputs, although not every declaration has its own comment. I think by the end of 2026 nobody is expected to memorize the exact Terraform syntax or documentation; it is more important to understand what to do and how to find the right syntax.
+
+We use this chapter to review the less-explained parts of Terraform so far, especially the commands that make this infrastructure as code work.
+
+| Command | What it does |
+| --- | --- |
+| `terraform init` | Prepares the folder by downloading required providers and modules and initializing the backend. These projects don't configure a remote backend, so Terraform uses local state. |
+| `terraform fmt` | Formats `.tf` files using Terraform's standard style. |
+| `terraform validate` | Checks the Terraform files for syntax and consistency errors locally; it doesn't contact AWS. |
+| `terraform plan` | Previews what Terraform would create, change, or destroy. It may read AWS data, but doesn't make those infrastructure changes. |
+| `terraform apply` | Applies the planned changes to reach the declared configuration, normally after confirmation. |
+| `terraform destroy` | Removes resources managed by the current Terraform state; it doesn't remove things only looked up with `data` blocks. |
+
+Terraform stores the mapping between the configuration and managed resources in its state file. Don't edit the state file manually. In these chapters the state is local; we haven't configured a remote backend.
+
+In Chapter 0 I used an S3 bucket. In Chapter 2, Terraform looks up that existing bucket using a `data` block rather than creating it as a `resource`, so it doesn't get deleted by `terraform destroy`.
